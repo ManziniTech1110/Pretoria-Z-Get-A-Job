@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Pretoria Z: Get a Job</title>
+    <style>
+        /* 31 July 2026 i started with the basic structure of the html and css, at first the page kept scrolling sideways on my phone so i added overflow hidden and box-sizing border-box after checking stackoverflow */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #050811;
+            color: #f8fafc;
+        }
+        canvas#game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 0;
+        }
+
+        /* 2 August 2026 worked on the intro screen overlay, i wanted it to sit on top of everything with z-index 100 and fade out smoothly when finished */
+        #cinematicIntroOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: #050811;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            user-select: none;
+        }
+        #introCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .intro-progress {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .intro-progress .track {
+            width: 192px;
+            height: 4px;
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid rgba(51, 65, 85, 0.6);
+        }
+        #introTimelineBar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #22d3ee, #fbbf24, #34d399);
+        }
+        #introCaptionTag {
+            font-size: 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.25em;
+            color: rgba(252, 211, 77, 0.85);
+            text-align: center;
+        }
+        #skipIntroBtn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 30;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #cbd5e1;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1px solid rgba(51, 65, 85, 0.8);
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            transition: background 0.2s, color 0.2s;
+        }
+        #skipIntroBtn:hover {
+            background: #1e293b;
+            color: #ffffff;
+        }
+        .overlay-fade-out {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* 5 August 2026 i had to design the fonts, colors and layout classes so the game works completely offline without needing tailwind cdn */
+        .hidden { display: none !important; }
+        .fixed { position: fixed; }
+        .relative { position: relative; }
+        .inset-0 { inset: 0; }
+        .z-10 { z-index: 10; }
+        .z-20 { z-index: 20; }
+        .z-30 { z-index: 30; }
+        .z-40 { z-index: 40; }
+        .z-50 { z-index: 50; }
+        .flex { display: flex; }
+        .inline-block { display: inline-block; }
+        .grid { display: grid; }
+        .flex-col { flex-direction: column; }
+        .flex-wrap { flex-wrap: wrap; }
+        .items-center { align-items: center; }
+        .items-start { align-items: flex-start; }
+        .justify-center { justify-content: center; }
+        .justify-between { justify-content: space-between; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-3 { gap: 0.75rem; }
+        .gap-4 { gap: 1rem; }
+        .w-full { width: 100%; }
+        .max-w-lg { max-width: 32rem; }
+        .max-w-xl { max-width: 36rem; }
+        .max-w-2xl { max-width: 42rem; }
+        .max-w-3xl { max-width: 48rem; }
+        .max-h-\[85vh\] { max-height: 85vh; }
+        .max-h-\[90vh\] { max-height: 90vh; }
+        .overflow-y-auto { overflow-y: auto; }
+        .pointer-events-none { pointer-events: none; }
+        .pointer-events-auto { pointer-events: auto; }
+
+        .p-2\.5 { padding: 0.625rem; }
+        .p-3 { padding: 0.75rem; }
+        .p-3\.5 { padding: 0.875rem; }
+        .p-4 { padding: 1rem; }
+        .p-5 { padding: 1.25rem; }
+        .p-6 { padding: 1.5rem; }
+        .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+        .px-7 { padding-left: 1.75rem; padding-right: 1.75rem; }
+        .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+        .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-3 { margin-bottom: 0.75rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .mb-5 { margin-bottom: 1.25rem; }
+        .mt-1 { margin-top: 0.25rem; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-3 { margin-top: 0.75rem; }
+        .mt-4 { margin-top: 1rem; }
+        .mt-5 { margin-top: 1.25rem; }
+
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .font-black { font-weight: 900; }
+        .uppercase { text-transform: uppercase; }
+        .tracking-wider { letter-spacing: 0.05em; }
+        .tracking-widest { letter-spacing: 0.1em; }
+        .tracking-tight { letter-spacing: -0.025em; }
+        .leading-tight { line-height: 1.25; }
+        .leading-relaxed { line-height: 1.625; }
+        .text-\[10px\] { font-size: 10px; }
+        .text-\[11px\] { font-size: 11px; }
+        .text-xs { font-size: 0.75rem; }
+        .text-sm { font-size: 0.875rem; }
+        .text-base { font-size: 1rem; }
+        .text-lg { font-size: 1.125rem; }
+        .text-xl { font-size: 1.25rem; }
+        .text-2xl { font-size: 1.5rem; }
+        .text-3xl { font-size: 1.875rem; }
+
+        .text-white { color: #ffffff; }
+        .text-slate-950 { color: #020617; }
+        .text-slate-900 { color: #0f172a; }
+        .text-slate-800 { color: #1e293b; }
+        .text-slate-700 { color: #334155; }
+        .text-slate-400 { color: #94a3b8; }
+        .text-slate-300 { color: #cbd5e1; }
+        .text-slate-200 { color: #e2e8f0; }
+        .text-emerald-950 { color: #022c22; }
+        .text-emerald-900 { color: #064e3b; }
+        .text-emerald-800 { color: #065f46; }
+        .text-emerald-700 { color: #047857; }
+        .text-emerald-400 { color: #34d399; }
+        .text-emerald-300 { color: #6ee7b7; }
+        .text-amber-950 { color: #451a03; }
+        .text-amber-700 { color: #b45309; }
+        .text-amber-400 { color: #fbbf24; }
+        .text-amber-300 { color: #fcd34d; }
+        .text-rose-700 { color: #be123c; }
+        .text-rose-400 { color: #fb7185; }
+        .text-rose-300 { color: #fda4af; }
+        .text-indigo-700 { color: #4338ca; }
+
+        .bg-white { background-color: #ffffff; }
+        .bg-white\/90 { background-color: rgba(255, 255, 255, 0.9); }
+        .bg-slate-950\/90 { background-color: rgba(2, 6, 23, 0.9); }
+        .bg-slate-950\/85 { background-color: rgba(2, 6, 23, 0.85); }
+        .bg-slate-950\/80 { background-color: rgba(2, 6, 23, 0.8); }
+        .bg-slate-900 { background-color: #0f172a; }
+        .bg-slate-900\/90 { background-color: rgba(15, 23, 42, 0.9); }
+        .bg-slate-800 { background-color: #1e293b; }
+        .bg-slate-100 { background-color: #f1f5f9; }
+        .bg-slate-50 { background-color: #f8fafc; }
+        .bg-emerald-500 { background-color: #10b981; }
+        .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, 0.2); }
+        .bg-emerald-400 { background-color: #34d399; }
+        .bg-emerald-50 { background-color: #ecfdf5; }
+        .bg-amber-400\/95 { background-color: rgba(251, 191, 36, 0.95); }
+        .bg-amber-500\/20 { background-color: rgba(245, 158, 11, 0.2); }
+        .bg-rose-50 { background-color: #fff1f2; }
+        .bg-rose-500\/20 { background-color: rgba(244, 63, 94, 0.2); }
+        .bg-rose-600\/95 { background-color: rgba(225, 29, 72, 0.95); }
+        .bg-indigo-600 { background-color: #4f46e5; }
+
+        .bg-gradient-to-br { background-image: linear-gradient(to bottom right, #fef3c7, #e0f2fe, #d1fae5); }
+        .bg-gradient-to-b { background-image: linear-gradient(to bottom, rgba(2, 6, 23, 0.72), rgba(2, 6, 23, 0.0), rgba(2, 6, 23, 0.78)); }
+
+        .border { border-width: 1px; border-style: solid; }
+        .border-2 { border-width: 2px; border-style: solid; }
+        .border-white { border-color: #ffffff; }
+        .border-slate-200 { border-color: #e2e8f0; }
+        .border-slate-700 { border-color: #334155; }
+        .border-slate-800 { border-color: #1e293b; }
+        .border-amber-200 { border-color: #fde68a; }
+        .border-amber-400 { border-color: #fbbf24; }
+        .border-amber-500\/50 { border-color: rgba(245, 158, 11, 0.5); }
+        .border-emerald-200 { border-color: #a7f3d0; }
+        .border-emerald-400\/80 { border-color: rgba(52, 211, 153, 0.8); }
+        .border-emerald-500\/40 { border-color: rgba(16, 185, 129, 0.4); }
+        .border-emerald-500\/50 { border-color: rgba(16, 185, 129, 0.5); }
+        .border-rose-200 { border-color: #fecdd3; }
+        .border-rose-500\/50 { border-color: rgba(244, 63, 94, 0.5); }
+
+        .rounded-xl { border-radius: 0.75rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-3xl { border-radius: 1.5rem; }
+        .rounded-full { border-radius: 9999px; }
+
+        .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0,0,0,0.18); }
+        .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.22); }
+        .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35); }
+
+        .backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .backdrop-blur-xl { backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+
+        /* 8 August 2026 decided to make it look and feel like a real game by styling bright buttons for enter, help and developer info */
+        button {
+            cursor: pointer;
+            font-family: inherit;
+            transition: transform 0.14s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        button:active {
+            transform: scale(0.97);
+        }
+        .btn-primary-enter {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            border: 2px solid #a7f3d0;
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.35);
+        }
+        .btn-primary-enter:hover {
+            background: linear-gradient(135deg, #059669, #047857);
+            transform: translateY(-2px);
+        }
+        .btn-secondary-light {
+            background: rgba(255, 255, 255, 0.94);
+            color: #0f172a;
+            border: 2px solid #cbd5e1;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        }
+        .btn-secondary-light:hover {
+            background: #ffffff;
+            border-color: #fbbf24;
+            transform: translateY(-1px);
+        }
+        .avatar-card {
+            background: rgba(15, 23, 42, 0.88);
+            border: 2px solid rgba(148, 163, 184, 0.45);
+            color: #f8fafc;
+        }
+        .avatar-card:hover {
+            border-color: #34d399;
+            background: rgba(15, 23, 42, 0.96);
+            transform: translateY(-2px);
+        }
+        .avatar-card.selected {
+            border-color: #10b981;
+            background: rgba(6, 78, 59, 0.92);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.35);
+        }
+
+        .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+        .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        @media (min-width: 640px) {
+            .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .sm\:p-5 { padding: 1.25rem; }
+            .sm\:p-6 { padding: 1.5rem; }
+            .sm\:text-5xl { font-size: 3rem; }
+            .sm\:text-3xl { font-size: 1.875rem; }
+            .sm\:text-2xl { font-size: 1.5rem; }
+            .sm\:text-xl { font-size: 1.25rem; }
+            .sm\:text-sm { font-size: 0.875rem; }
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 0.5rem;
+            background: #1e293b;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            transition: width 0.2s ease-out;
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(24px) scale(0.95); }
+            to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .toast-item {
+            animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 10 August 2026 added the particle intro overlay before entering the main menu -->
+    <div id="cinematicIntroOverlay">
+        <canvas id="introCanvas"></canvas>
+
+        <div class="intro-progress">
+            <div class="track"><div id="introTimelineBar"></div></div>
+            <span id="introCaptionTag">Initializing Quantum Model...</span>
+        </div>
+
+        <button id="skipIntroBtn" type="button">Skip Intro &rarr;</button>
+    </div>
+
+    <!-- 12 August 2026 built the bright main menu with enter the game, help, developer info and about section -->
+    <div id="main-menu" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-br overflow-y-auto">
+        <div class="w-full max-w-3xl" style="margin: 0 auto;">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                <span>SA Youth Unemployment: <strong id="menu-unemp-stat" class="text-rose-700 font-mono">60.0%</strong></span>
+                <button id="replay-intro-btn" type="button" style="background:none;border:none;" class="text-emerald-800 font-extrabold uppercase tracking-wider">
+                    &#8635; Replay Intro
+                </button>
+            </div>
+        </div>
+
+        <div class="w-full max-w-xl text-center" style="margin: auto;">
+            <p class="text-xs font-extrabold uppercase tracking-widest text-emerald-800 mb-1">
+                ManDATA TECHzini &bull; Official Release
+            </p>
+            <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-slate-950 uppercase leading-tight mb-2">
+                PRETORIA Z:<br />
+                <span class="text-emerald-700">GET A JOB</span>
+            </h1>
+            <p class="text-sm font-semibold text-slate-700 mb-5">
+                Main Menu
+            </p>
+
+            <div class="flex flex-col gap-3 max-w-lg" style="margin: 0 auto;">
+                <button id="enter-game-btn" type="button" class="btn-primary-enter w-full py-4 px-5 rounded-2xl text-lg font-black uppercase tracking-wider">
+                    ENTER THE GAME &rarr;
+                </button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="open-help-btn" type="button" class="btn-secondary-light py-3.5 px-4 rounded-2xl text-sm font-extrabold uppercase tracking-wider">
+                        ? Help &amp; Controls
+                    </button>
+                    <button id="open-dev-btn" type="button" class="btn-secondary-light py-3.5 px-4 rounded-2xl text-sm font-extrabold uppercase tracking-wider">
+                        Developer Info
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full max-w-3xl bg-white/90 border-2 border-amber-200 rounded-2xl p-4 shadow-lg" style="margin: 0 auto;">
+            <p class="text-[11px] font-black uppercase tracking-widest text-amber-700 mb-1">
+                About the Game
+            </p>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                Race through the streets of Pretoria in a 30-second sprint to your job interview at <strong>Pretoria Tech HQ</strong>.
+                Dodge <strong>potholes</strong> that slow you down and cost cash &amp; skills, steer clear of <strong>red tsotsis</strong> who rob all your suit money,
+                avoid <strong>groove clubs</strong> so you don't arrive drunk, collect <strong>Skill Coins</strong>, and make smart 5-second career choices to hit
+                <strong>500 Skills</strong> and <strong>R800</strong> for your interview suit!
+            </p>
+        </div>
+    </div>
+
+    <!-- 14 August 2026 made the character selection screen transparent in the center so you can see the 3d players and pretoria street behind -->
+    <div id="character-select-modal" class="hidden fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-b pointer-events-none">
+        <div class="w-full max-w-3xl flex items-center justify-between gap-3 pointer-events-auto" style="margin: 0 auto;">
+            <button id="back-to-main-btn" type="button" class="bg-slate-900/90 text-white border border-slate-700 px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-lg">
+                &larr; Main Menu
+            </button>
+            <div class="text-center bg-slate-950/80 border border-emerald-400/80 px-4 py-2 rounded-2xl backdrop-blur-md">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Pretoria Street Stage</p>
+                <h2 class="text-base sm:text-xl font-black text-white uppercase tracking-tight">Choose Your Character</h2>
+            </div>
+            <div style="width: 96px;"></div>
+        </div>
+
+        <div class="w-full max-w-3xl pointer-events-auto" style="margin: 0 auto;">
+            <p class="text-center text-xs font-bold text-white mb-2" style="text-shadow: 0 2px 6px rgba(0,0,0,0.9);">
+                Tap a graduate below to launch your 30-second interview sprint
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button type="button" data-avatar="lethabo" class="avatar-card selected rounded-2xl p-3.5 text-left shadow-xl">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-black text-sm text-white">Lethabo Manzini</span>
+                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">+5s &amp; +2 Skill</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300">Starts with 35 seconds total sprint time &amp; 2 bonus skills.</p>
+                </button>
+
+                <button type="button" data-avatar="jan" class="avatar-card rounded-2xl p-3.5 text-left shadow-xl">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-black text-sm text-white">Jan Piet Van der Merwe</span>
+                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50">+R50 Suit Cash</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300">Starts with R50 head-start toward the R800 suit target.</p>
+                </button>
+
+                <button type="button" data-avatar="yusuf" class="avatar-card rounded-2xl p-3.5 text-left shadow-xl">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-black text-sm text-white">Yusuf Maharaj</span>
+                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">+25 Skills</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300">Starts with 25 technical skills already verified.</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 16 August 2026 added the help modal and developer info modal with my bio, email and github -->
+    <div id="help-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div class="w-full max-w-xl bg-white text-slate-900 rounded-3xl p-6 shadow-2xl border-2 border-amber-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-black uppercase tracking-tight text-slate-950">How to Play &amp; Controls</h2>
+                <button id="close-help-btn" type="button" class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-extrabold uppercase">Close &times;</button>
+            </div>
+
+            <div class="flex flex-col gap-3 text-xs sm:text-sm text-slate-700">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5">
+                    <p class="font-extrabold text-emerald-800 uppercase text-xs mb-1">1. Interview Qualification Targets</p>
+                    <p>Reach <strong>Pretoria Tech HQ</strong> when the countdown hits <strong>00:00</strong> with at least <strong>500 Skills</strong> and <strong>R800</strong> for your interview suit.</p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+                    <p class="font-extrabold text-slate-900 uppercase text-xs mb-1">2. Controls (Desktop &amp; Mobile)</p>
+                    <p><strong>Move Left / Right:</strong> <code>A / D</code>, <code>&larr; / &rarr;</code> Arrow Keys, Swipe Left/Right, or tap the bottom <strong>LEFT / RIGHT</strong> buttons.</p>
+                    <p class="mt-1"><strong>Jump:</strong> <code>W</code>, <code>&uarr;</code>, <code>Spacebar</code>, Swipe Up, or tap <strong>JUMP</strong> to leap over potholes and grab high-value bonus coins.</p>
+                </div>
+
+                <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5">
+                    <p class="font-extrabold text-rose-700 uppercase text-xs mb-1">3. Pretoria Street Hazards</p>
+                    <p>&bull; <strong>Skill Coins:</strong> +15 Skills &amp; +R20 (High jump coins give +45 Skills &amp; +R75).</p>
+                    <p>&bull; <strong>Potholes:</strong> Trips you (-R50, -20 Skills &amp; slows your speed).</p>
+                    <p>&bull; <strong>Red Tsotsis:</strong> Instant Game Over &mdash; robbed of all suit cash &amp; late for interview.</p>
+                    <p>&bull; <strong>Groove Clubs:</strong> Instant Game Over &mdash; rejected for arriving drunk.</p>
+                </div>
+
+                <div class="bg-white border border-amber-200 rounded-2xl p-3.5">
+                    <p class="font-extrabold text-amber-700 uppercase text-xs mb-1">4. Every-5-Seconds Career Choices</p>
+                    <p>Every 5 seconds, evaluate a real-world Pretoria opportunity. Smart workshops boost your skills and cash, while risky shortcuts lead to instant rejection.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="dev-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div class="w-full max-w-2xl bg-white text-slate-900 rounded-3xl p-6 shadow-2xl border-2 border-emerald-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Creator &amp; Studio Profile</p>
+                    <h2 class="text-xl font-black text-slate-950">Lethabo Manzini &bull; ManDATA TECHzini</h2>
+                </div>
+                <button id="close-dev-btn" type="button" class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-extrabold uppercase">Close &times;</button>
+            </div>
+
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-4">
+                <p class="text-sm font-semibold text-slate-800 leading-relaxed">
+                    <strong>Lethabo Manzini</strong> is a Computer Science and Applied Mathematics student who uses mathematics and code to work with everything data and technology at <strong>ManDATA TECHzini</strong>.
+                </p>
+                <p class="text-xs sm:text-sm font-bold text-emerald-900 mt-3 leading-relaxed">
+                    For more tech models email: <a href="mailto:manzinile06@gmail.com" class="text-indigo-700" style="text-decoration: underline;">manzinile06@gmail.com</a> and for more projects and collabs visit <a href="https://github.com/ManziniTech1110" target="_blank" rel="noopener noreferrer" class="text-indigo-700" style="text-decoration: underline;">github.com/ManziniTech1110</a>
+                </p>
+            </div>
+
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Godot Engine 4 C# Architecture Preview</span>
+                <button id="copy-csharp-btn" type="button" class="bg-indigo-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold">Copy Godot 4 C#</button>
+            </div>
+            <pre id="godot-csharp-code" class="bg-slate-900 text-emerald-300 font-mono text-[11px] p-4 rounded-2xl overflow-y-auto" style="max-height: 240px; white-space: pre-wrap;"></pre>
+        </div>
+    </div>
+
+    <!-- 18 August 2026 built the in-game hud, side notifications, touch buttons, 5-second choices and final verdict screen -->
+    <div id="hud-overlay" class="hidden fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-5 pointer-events-none">
+        <div class="w-full max-w-3xl flex flex-col gap-2" style="margin: 0 auto;">
+            <div class="grid grid-cols-3 gap-2">
+                <div class="bg-slate-950/85 border border-emerald-500/40 rounded-2xl p-2.5 backdrop-blur-md">
+                    <div class="flex items-center justify-between text-[10px] font-bold uppercase text-emerald-300 mb-1">
+                        <span>Skills</span>
+                        <span class="font-mono"><span id="hud-skills">0</span>/500</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="hud-skills-bar" class="progress-fill bg-emerald-400" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/90 border border-amber-400/80 rounded-2xl p-2.5 text-center backdrop-blur-md">
+                    <p id="hud-zone" class="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">Hatfield</p>
+                    <p id="hud-timer" class="text-xl sm:text-2xl font-black font-mono text-white leading-tight">00:30</p>
+                </div>
+
+                <div class="bg-slate-950/85 border border-amber-500/50 rounded-2xl p-2.5 backdrop-blur-md">
+                    <div class="flex items-center justify-between text-[10px] font-bold uppercase text-amber-300 mb-1">
+                        <span>Suit Fund</span>
+                        <span class="font-mono">R<span id="hud-rands">0</span>/800</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="hud-rands-bar" class="progress-fill bg-amber-400/95" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="side-toasts" class="fixed z-20 flex flex-col gap-2 pointer-events-none" style="top: 96px; right: 14px; max-width: 240px;"></div>
+
+        <div class="w-full max-w-lg grid grid-cols-3 gap-3 pointer-events-auto" style="margin: 0 auto;">
+            <button id="touch-left" type="button" class="bg-slate-950/85 border-2 border-slate-700 text-white py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider shadow-xl">
+                &larr; Left
+            </button>
+            <button id="touch-jump" type="button" class="bg-emerald-500 border-2 border-white text-slate-950 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider shadow-xl">
+                Jump &uarr;
+            </button>
+            <button id="touch-right" type="button" class="bg-slate-950/85 border-2 border-slate-700 text-white py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider shadow-xl">
+                Right &rarr;
+            </button>
+        </div>
+    </div>
+
+    <div id="decision-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="w-full max-w-lg bg-slate-900 border-2 border-amber-400 rounded-3xl p-6 shadow-2xl text-white">
+            <div class="flex items-center justify-between mb-2">
+                <span id="decision-tag" class="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50">
+                    Pretoria Crossroads
+                </span>
+                <span class="text-xs font-mono text-slate-400">Game Paused</span>
+            </div>
+            <h3 id="decision-title" class="text-xl font-black text-white mb-2">Opportunity Title</h3>
+            <p id="decision-desc" class="text-sm text-slate-200 leading-relaxed mb-5">Description text goes here.</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button id="decision-yes-btn" type="button" class="bg-emerald-500 text-slate-950 font-black py-3.5 px-4 rounded-2xl text-sm uppercase tracking-wider shadow-lg">
+                    YES &mdash; ACCEPT
+                </button>
+                <button id="decision-no-btn" type="button" class="bg-slate-800 border border-slate-700 text-white font-black py-3.5 px-4 rounded-2xl text-sm uppercase tracking-wider">
+                    NO &mdash; DECLINE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gameover-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-xl">
+        <div class="w-full max-w-lg bg-slate-900 border-2 border-slate-700 rounded-3xl p-6 shadow-2xl text-center text-white">
+            <span id="verdict-badge" class="inline-block text-xs font-black uppercase tracking-widest px-3.5 py-1 rounded-full mb-3 bg-rose-500/20 text-rose-300 border border-rose-500/50">
+                INTERVIEW OUTCOME
+            </span>
+            <h2 id="verdict-title" class="text-2xl sm:text-3xl font-black uppercase tracking-tight mb-2">REJECTED</h2>
+            <p id="verdict-reason" class="text-sm text-slate-300 leading-relaxed mb-5">Verdict explanation.</p>
+
+            <div class="grid grid-cols-3 gap-2 mb-5 text-center">
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                    <p class="text-[10px] font-bold uppercase text-slate-400">Skills</p>
+                    <p id="final-skills" class="text-lg font-black font-mono text-emerald-400">0 / 500</p>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                    <p class="text-[10px] font-bold uppercase text-slate-400">Suit Cash</p>
+                    <p id="final-rands" class="text-lg font-black font-mono text-amber-400">R0 / R800</p>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+                    <p class="text-[10px] font-bold uppercase text-slate-400">SA Youth Unemp.</p>
+                    <p id="final-unemp" class="text-lg font-black font-mono text-rose-400">61.0%</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button id="play-again-btn" type="button" class="btn-primary-enter py-3.5 px-4 rounded-2xl text-sm font-black uppercase tracking-wider">
+                    Try Again &rarr;
+                </button>
+                <button id="back-menu-btn" type="button" class="bg-slate-800 border border-slate-700 text-white py-3.5 px-4 rounded-2xl text-sm font-black uppercase tracking-wider">
+                    Main Menu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /* 19 August 2026 coded the 4-phase particle intro animation, i had an IndexSizeError bug when window width was 0 on initial load so i used Math.max(320, window.innerWidth) as a safe fallback */
+    (() => {
+        const overlay = document.getElementById("cinematicIntroOverlay");
+        const canvas = document.getElementById("introCanvas");
+        const ctx = canvas.getContext("2d");
+        const bar = document.getElementById("introTimelineBar");
+        const caption = document.getElementById("introCaptionTag");
+        let animFrame = null, startTime = null, finished = false;
+
+        function startIntro() {
+            finished = false;
+            overlay.classList.remove("hidden", "overlay-fade-out");
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const W = Math.max(320, window.innerWidth || 800);
+            const H = Math.max(240, window.innerHeight || 600);
+            canvas.width = W * dpr;
+            canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const cx = W / 2, cy = H / 2;
+            const textTargets = [];
+            const off = document.createElement("canvas");
+            off.width = W;
+            off.height = H;
+            const octx = off.getContext("2d");
+            octx.font = `900 ${Math.max(24, Math.min(64, Math.floor(W * 0.06)))}px -apple-system, BlinkMacSystemFont, sans-serif`;
+            octx.textAlign = "center";
+            octx.textBaseline = "middle";
+            octx.fillStyle = "#ffffff";
+            octx.fillText("LETHABO MANZINI", cx, cy);
+
+            const img = octx.getImageData(0, 0, W, H).data;
+            const step = W < 640 ? 4 : 5;
+            for (let y = 0; y < H; y += step) {
+                for (let x = 0; x < W; x += step) {
+                    if (img[(y * W + x) * 4 + 3] > 140) textTargets.push({ x, y });
+                }
+            }
+
+            const count = Math.max(textTargets.length, 600);
+            const particles = [];
+            for (let i = 0; i < count; i++) {
+                const angle = (i / count) * Math.PI * 2;
+                const t = textTargets[i % Math.max(1, textTargets.length)] || { x: cx, y: cy };
+                const norm = (i / count) * 2 - 1;
+                particles.push({
+                    x: cx + Math.cos(angle) * 40,
+                    y: cy + Math.sin(angle) * 40,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    angle,
+                    ring: i % 3,
+                    phoenixX: cx + norm * Math.min(W * 0.36, 250),
+                    phoenixY: cy - Math.abs(norm) * 65 - Math.sin(Math.abs(norm) * Math.PI) * 50 + ((i % 7) - 3) * 6,
+                    textX: t.x,
+                    textY: t.y,
+                    size: Math.random() * 2.0 + 1.1
+                });
+            }
+
+            startTime = performance.now();
+            if (animFrame) cancelAnimationFrame(animFrame);
+
+            function frame(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(1, elapsed / 8500);
+                bar.style.width = (progress * 100).toFixed(1) + "%";
+
+                ctx.fillStyle = "rgba(5, 8, 17, 0.28)";
+                ctx.fillRect(0, 0, W, H);
+
+                if (progress < 0.30) {
+                    caption.textContent = "Phase I // Atomic Core & Orbital Dynamics";
+                    const rx = Math.min(W * 0.22, 150), ry = rx * 0.34;
+                    const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
+                    grad.addColorStop(0, "rgba(251, 191, 36, 0.95)");
+                    grad.addColorStop(0.5, "rgba(56, 189, 248, 0.45)");
+                    grad.addColorStop(1, "rgba(5, 8, 17, 0)");
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    particles.forEach((p, idx) => {
+                        const rot = (p.ring * Math.PI) / 3;
+                        const a = p.angle + elapsed * 0.0045;
+                        const ox = Math.cos(a) * rx, oy = Math.sin(a) * ry;
+                        p.x += (cx + ox * Math.cos(rot) - oy * Math.sin(rot) - p.x) * 0.16;
+                        p.y += (cy + ox * Math.sin(rot) + oy * Math.cos(rot) - p.y) * 0.16;
+                        ctx.fillStyle = idx % 2 === 0 ? "#38bdf8" : "#fbbf24";
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                } else if (progress < 0.56) {
+                    caption.textContent = "Phase II // Phoenix Emergence";
+                    const riseY = -((progress - 0.30) / 0.26) * 50;
+                    const flap = Math.sin(elapsed * 0.014) * 24;
+                    particles.forEach((p, idx) => {
+                        const dist = Math.abs(p.phoenixX - cx) / 220;
+                        p.x += (p.phoenixX - p.x) * 0.12;
+                        p.y += (p.phoenixY + riseY + flap * dist - p.y) * 0.12;
+                        ctx.fillStyle = idx % 4 === 0 ? "#f97316" : idx % 2 === 0 ? "#fbbf24" : "#fde047";
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size + 0.4, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                } else if (progress < 0.85) {
+                    caption.textContent = "Phase III // Lethabo Manzini • ManDATA TECHzini";
+                    particles.forEach((p, idx) => {
+                        p.x += (p.textX - p.x) * 0.18;
+                        p.y += (p.textY - p.y) * 0.18;
+                        ctx.fillStyle = idx % 5 === 0 ? "#34d399" : "#f8fafc";
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * 0.9, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                } else {
+                    caption.textContent = "Launching Pretoria Z: Get a Job...";
+                    particles.forEach(p => {
+                        p.x += p.vx * 1.8;
+                        p.y += p.vy * 1.8 - 1.2;
+                        ctx.fillStyle = "rgba(251, 191, 36, 0.55)";
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * 0.8, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                }
+
+                animFrame = progress < 1 ? requestAnimationFrame(frame) : (finishIntro(), null);
+            }
+            animFrame = requestAnimationFrame(frame);
+        }
+
+        function finishIntro() {
+            if (finished) return;
+            finished = true;
+            if (animFrame) cancelAnimationFrame(animFrame);
+            overlay.classList.add("overlay-fade-out");
+            setTimeout(() => overlay.classList.add("hidden"), 700);
+        }
+
+        document.getElementById("skipIntroBtn").addEventListener("click", finishIntro);
+        document.getElementById("replay-intro-btn").addEventListener("click", startIntro);
+        window.addEventListener("load", startIntro);
+    })();
+
+    /* 21 August 2026 added built-in web audio sound effects so i don't have to load external mp3 files offline */
+    const sfx = {
+        ctx: null,
+        init() {
+            try {
+                if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            } catch (e) {}
+        },
+        tone(freq, type, duration, vol = 0.12, delay = 0) {
+            if (!this.ctx) return;
+            try {
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            } catch (e) {}
+        },
+        coin() { this.tone(880, 'sine', 0.12, 0.11, 0); this.tone(1320, 'triangle', 0.18, 0.11, 0.06); },
+        jump() { this.tone(320, 'sine', 0.16, 0.11, 0); this.tone(540, 'sine', 0.14, 0.09, 0.05); },
+        trip() { this.tone(180, 'sawtooth', 0.25, 0.14, 0); this.tone(120, 'sawtooth', 0.28, 0.14, 0.08); },
+        lose() { this.tone(300, 'sawtooth', 0.25, 0.13, 0); this.tone(220, 'sawtooth', 0.3, 0.13, 0.15); this.tone(150, 'sawtooth', 0.45, 0.13, 0.3); },
+        win()  { this.tone(523.25, 'triangle', 0.2, 0.13, 0); this.tone(659.25, 'triangle', 0.2, 0.13, 0.12); this.tone(783.99, 'triangle', 0.25, 0.13, 0.24); this.tone(1046.5, 'triangle', 0.45, 0.15, 0.36); }
+    };
+
+    /* 23 August 2026 wrote the godot 4 c# architecture script preview for the developer info modal */
+    const GODOT_CSHARP_SOURCE = `// 12 August 2026 started setting up the main godot 4 c# script for Pretoria Z: Get a Job
+// Lethabo Manzini - ManDATA TECHzini
+using Godot;
+using System;
+using System.Collections.Generic;
+
+namespace ManDATATECHzini.PretoriaZ
+{
+    public partial class PretoriaGameManager : Node
+    {
+        // 15 August 2026 put my main targets and timers in a dictionary so i don't repeat too many separate fields
+        private Dictionary<string, float> stats = new Dictionary<string, float>
+        {
+            { "skills", 0 },
+            { "rands", 0 },
+            { "timeLeft", 30.0f },
+            { "choiceTimer", 5.0f },
+            { "unemp", 60.0f }
+        };
+
+        // 19 August 2026 added the three rainbow nation graduates with their starting bonuses
+        public void SelectGraduate(string who)
+        {
+            stats["skills"] = who == "yusuf" ? 25 : (who == "lethabo" ? 2 : 0);
+            stats["rands"] = who == "jan" ? 50 : 0;
+            stats["timeLeft"] = who == "lethabo" ? 35.0f : 30.0f;
+            stats["choiceTimer"] = 5.0f;
+        }
+
+        // 24 August 2026 coded the coin pickup and street hazard penalties
+        public void HitObject(string kind, bool isJumpCoin, PretoriaRunner3D runner)
+        {
+            if (kind == "coin")
+            {
+                stats["skills"] += isJumpCoin ? 45 : 15;
+                stats["rands"] += isJumpCoin ? 75 : 20;
+            }
+            else if (kind == "pothole")
+            {
+                // had a bug where rands went negative so i used Math.Max(0, ...)
+                stats["rands"] = Math.Max(0, stats["rands"] - 50);
+                stats["skills"] = Math.Max(0, stats["skills"] - 20);
+                runner.ApplySlowdown(1.6f);
+            }
+            else if (kind == "tsotsi")
+            {
+                stats["rands"] = 0;
+                EndRun(false, "You were robbed all of your money, late for the interview, rejected.");
+            }
+            else if (kind == "club")
+            {
+                EndRun(false, "Drunk, you're rejected.");
+            }
+        }
+
+        // 4 September 2026 final check when the runner reaches Pretoria Tech HQ
+        public override void _Process(double delta)
+        {
+            stats["timeLeft"] -= (float)delta;
+            if (stats["timeLeft"] <= 0)
+            {
+                bool hired = stats["skills"] >= 500 && stats["rands"] >= 800;
+                EndRun(hired, hired ? "HIRED AT PRETORIA TECH HQ!" : "Rejected at Pretoria Tech HQ.");
+            }
+        }
+
+        private void EndRun(bool hired, string msg)
+        {
+            stats["unemp"] = hired ? 59.5f : 61.0f;
+            GD.Print($"{msg} | Youth Unemployment: {stats["unemp"]}%");
+        }
+    }
+}`;
+    document.getElementById('godot-csharp-code').textContent = GODOT_CSHARP_SOURCE;
+
+    /* 25 August 2026 grouped all my game state, camera, player physics, characters and crossroads dilemmas into one main state object so i don't repeat too many separate variables */
+    const gameCanvas = document.getElementById('game-canvas');
+    const gctx = gameCanvas.getContext('2d');
+
+    const game = {
+        w: 800,
+        h: 600,
+        lanes: [-2.6, 0, 2.6],
+        reqSkills: 500,
+        reqRands: 800,
+        state: 'menu',
+        showPodium: false,
+        avatar: 'lethabo',
+        unemp: 60.0,
+        skills: 0,
+        rands: 0,
+        timeLeft: 30.0,
+        totalTime: 30.0,
+        choiceTimer: 5.0,
+        spawnTimer: 0.4,
+        jumpCoinsCount: 0,
+        usedChoices: [],
+        activeChoice: null,
+        slowTimer: 0,
+        hqZ: -180,
+        entities: [],
+        props: [],
+        peds: [],
+        cam: { x: 0, y: 4.6, z: 9.5, fov: 540 },
+        player: { visible: false, lane: 1, x: 0, y: 0, z: 0, vy: 0, jumping: false, jumpBuf: 0, cycle: 0 },
+        avatars: {
+            lethabo: { name: 'Lethabo Manzini', skin: '#3b2214', shirt: '#10b981', pants: '#0f172a', hair: '#111827', xOffset: -2.4, bonusTime: 5, bonusSkills: 2, bonusRands: 0 },
+            jan:     { name: 'Jan Piet Van der Merwe', skin: '#f5d0b5', shirt: '#0284c7', pants: '#1e293b', hair: '#b45309', xOffset: 0, bonusTime: 0, bonusSkills: 0, bonusRands: 50 },
+            yusuf:   { name: 'Yusuf Maharaj', skin: '#b87a4b', shirt: '#f59e0b', pants: '#1e293b', hair: '#18181b', xOffset: 2.4, bonusTime: 0, bonusSkills: 25, bonusRands: 0 }
+        },
+        dilemmas: [
+            {
+                tag: 'Hatfield Tech Hub',
+                title: 'Evening Coding Intensive (R40 Fee)',
+                desc: 'A verified Pretoria developer hub is hosting a rapid cloud & algorithms sprint right now. Pay R40 to attend and earn +110 Skills?',
+                yes: () => { game.rands = Math.max(0, game.rands - 40); game.skills += 110; showToast('+110 Skills | -R40', 'emerald'); },
+                no:  () => { showToast('Skipped Intensive (+0)', 'slate'); }
+            },
+            {
+                tag: 'WhatsApp Signal Group',
+                title: 'VIP Forex Signal Syndicate (R100)',
+                desc: 'A flashy promoter promises to turn R100 into R900 before your interview starts. Join the syndicate?',
+                yes: () => { game.rands = 0; finishRun(false, 'SCAMMED — REJECTED', 'You lost your interview suit money to a WhatsApp signal scam and arrived empty-handed.'); },
+                no:  () => { game.skills += 20; showToast('Dodged Trap! +20 Skills', 'emerald'); }
+            },
+            {
+                tag: 'Innovation Hub',
+                title: 'Senior Engineer Portfolio Review',
+                desc: 'A lead architect at The Innovation Hub offers a 5-minute code & system architecture review. Invest the focus for +120 Skills & +R120 stipend?',
+                yes: () => { game.skills += 120; game.rands += 120; showToast('+120 Skills | +R120', 'emerald'); },
+                no:  () => { showToast('Passed Review (+0)', 'slate'); }
+            },
+            {
+                tag: 'Sunnyside Corner',
+                title: 'Express Printed Certificate (R80)',
+                desc: 'Someone offers an instant printed IT diploma for R80 so you do not have to grind skills. Buy it?',
+                yes: () => { finishRun(false, 'FRAUD DETECTED — REJECTED', 'HR verified your certificate during the interview and blacklisted your application.'); },
+                no:  () => { game.skills += 25; showToast('Kept Integrity! +25 Skills', 'emerald'); }
+            },
+            {
+                tag: 'Menlyn Tech Park',
+                title: 'Weekend Data Cleanup Freelance Task',
+                desc: 'A local startup needs quick SQL & Python data validation right now. Complete the micro-contract for +105 Skills & +R190?',
+                yes: () => { game.skills += 105; game.rands += 190; showToast('+105 Skills | +R190', 'emerald'); },
+                no:  () => { showToast('Declined Contract (+0)', 'slate'); }
+            },
+            {
+                tag: 'Manzini Bank Alley',
+                title: 'Unmarked Courier Parcel (R250 Cash)',
+                desc: 'A stranger offers R250 cash if you drop off an unmarked briefcase on your way to the interview. Accept?',
+                yes: () => { finishRun(false, 'DETAINED — REJECTED', 'Metro police intercepted the parcel. You missed your interview completely.'); },
+                no:  () => { game.rands += 30; showToast('Stayed Clean! +R30', 'emerald'); }
+            }
+        ]
+    };
+
+    function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        game.w = Math.max(320, window.innerWidth || 800);
+        game.h = Math.max(240, window.innerHeight || 600);
+        gameCanvas.width = game.w * dpr;
+        gameCanvas.height = game.h * dpr;
+        gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // populate pretoria buildings, purple jacaranda trees and sidewalk pedestrians
+    const bColors = ['#e2e8f0', '#cbd5e1', '#fef3c7', '#dbeafe', '#fde68a'];
+    for (let i = 0; i < 24; i++) {
+        game.props.push({
+            z: -i * 10 + 10,
+            lh: 6 + (i % 4) * 2.5,
+            rh: 7 + ((i + 2) % 4) * 2.4,
+            lc: bColors[i % bColors.length],
+            rc: bColors[(i + 2) % bColors.length]
+        });
+    }
+    const pSkins = ['#3b2214', '#f5d0b5', '#b87a4b', '#5c3822'];
+    const pShirts = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#34d399'];
+    for (let i = 0; i < 8; i++) {
+        game.peds.push({
+            x: (i % 2 === 0 ? -1 : 1) * (5.2 + (i % 2) * 0.8),
+            z: -i * 22 - 8,
+            speed: 2.2 + (i % 3) * 0.6,
+            skin: pSkins[i % pSkins.length],
+            shirt: pShirts[i % pShirts.length],
+            phase: i * 1.3
+        });
+    }
+
+    /* 28 August 2026 built my own 3d perspective projection math so the game runs 100% offline without three.js failing when there is no internet */
+    function project(wx, wy, wz) {
+        const dz = game.cam.z - wz;
+        if (dz <= 0.4) return null;
+        const scale = game.cam.fov / dz;
+        return {
+            x: game.w * 0.5 + (wx - game.cam.x) * scale,
+            y: game.h * 0.54 - (wy - game.cam.y) * scale,
+            scale
+        };
+    }
+
+    function drawTag(sx, sy, text, bg, fg) {
+        gctx.save();
+        gctx.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
+        const w = gctx.measureText(text).width + 16;
+        gctx.fillStyle = bg;
+        gctx.beginPath();
+        gctx.roundRect(sx - w / 2, sy - 20, w, 20, 8);
+        gctx.fill();
+        gctx.fillStyle = fg;
+        gctx.textAlign = 'center';
+        gctx.textBaseline = 'middle';
+        gctx.fillText(text, sx, sy - 10);
+        gctx.restore();
+    }
+
+    function drawPerson(p) {
+        const base = project(p.x, p.y, p.z);
+        const top = project(p.x, p.y + 2.35, p.z);
+        if (!base || !top) return;
+        const h = base.y - top.y;
+        if (h < 4) return;
+        const w = h * 0.36;
+
+        const sh = project(p.x, 0.02, p.z);
+        if (sh) {
+            gctx.fillStyle = 'rgba(2, 6, 23, 0.32)';
+            gctx.beginPath();
+            gctx.ellipse(sh.x, sh.y, w * 0.72, w * 0.24, 0, 0, Math.PI * 2);
+            gctx.fill();
+        }
+
+        const swing = Math.sin(p.swing) * (h * 0.12);
+        gctx.fillStyle = p.pants;
+        gctx.fillRect(base.x - w * 0.34, base.y - h * 0.42 + swing * 0.4, w * 0.28, h * 0.42);
+        gctx.fillRect(base.x + w * 0.06, base.y - h * 0.42 - swing * 0.4, w * 0.28, h * 0.42);
+
+        gctx.fillStyle = p.shirt;
+        gctx.beginPath();
+        gctx.roundRect(base.x - w * 0.42, base.y - h * 0.78, w * 0.84, h * 0.40, 5);
+        gctx.fill();
+
+        if (p.tie) {
+            gctx.fillStyle = '#fbbf24';
+            gctx.fillRect(base.x - w * 0.06, base.y - h * 0.74, w * 0.12, h * 0.26);
+        }
+
+        gctx.fillStyle = p.skin;
+        gctx.fillRect(base.x - w * 0.58, base.y - h * 0.75 - swing * 0.4, w * 0.15, h * 0.34);
+        gctx.fillRect(base.x + w * 0.43, base.y - h * 0.75 + swing * 0.4, w * 0.15, h * 0.34);
+
+        const headR = w * 0.32, headY = base.y - h * 0.88;
+        gctx.beginPath();
+        gctx.arc(base.x, headY, headR, 0, Math.PI * 2);
+        gctx.fill();
+
+        gctx.fillStyle = p.hair;
+        gctx.beginPath();
+        gctx.arc(base.x, headY - headR * 0.18, headR * 1.02, Math.PI, Math.PI * 2);
+        gctx.fill();
+
+        if (p.label) drawTag(base.x, top.y - 8, p.label, p.labelBg || 'rgba(15,23,42,0.88)', p.labelText || '#ffffff');
+    }
+
+    /* 30 August 2026 removed the floating descriptions over coins and obstacles because they were covering the road ahead, and made the tsotsi red so it doesn't offend anyone */
+    function drawScene(tSec) {
+        const sky = gctx.createLinearGradient(0, 0, 0, game.h * 0.56);
+        sky.addColorStop(0, '#0284c7');
+        sky.addColorStop(0.65, '#7dd3fc');
+        sky.addColorStop(1, '#fef3c7');
+        gctx.fillStyle = sky;
+        gctx.fillRect(0, 0, game.w, game.h);
+
+        gctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+        gctx.beginPath();
+        gctx.arc(game.w * 0.82, game.h * 0.18, 42, 0, Math.PI * 2);
+        gctx.fill();
+
+        gctx.fillStyle = '#cbd5e1';
+        gctx.fillRect(0, game.h * 0.54, game.w, game.h * 0.46);
+
+        const nearL = project(-4.2, 0, 8), nearR = project(4.2, 0, 8);
+        const farL = project(-4.2, 0, -210), farR = project(4.2, 0, -210);
+        if (nearL && nearR && farL && farR) {
+            gctx.fillStyle = '#1e293b';
+            gctx.beginPath();
+            gctx.moveTo(nearL.x, nearL.y);
+            gctx.lineTo(nearR.x, nearR.y);
+            gctx.lineTo(farR.x, farR.y);
+            gctx.lineTo(farL.x, farL.y);
+            gctx.closePath();
+            gctx.fill();
+
+            gctx.strokeStyle = '#fbbf24';
+            gctx.lineWidth = 4;
+            gctx.beginPath();
+            gctx.moveTo(nearL.x, nearL.y); gctx.lineTo(farL.x, farL.y);
+            gctx.moveTo(nearR.x, nearR.y); gctx.lineTo(farR.x, farR.y);
+            gctx.stroke();
+
+            [-1.3, 1.3].forEach(divX => {
+                const nD = project(divX, 0, 8), fD = project(divX, 0, -210);
+                if (nD && fD) {
+                    gctx.save();
+                    gctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
+                    gctx.lineWidth = 3;
+                    gctx.setLineDash([18, 18]);
+                    gctx.lineDashOffset = -(tSec * 140) % 36;
+                    gctx.beginPath();
+                    gctx.moveTo(nD.x, nD.y);
+                    gctx.lineTo(fD.x, fD.y);
+                    gctx.stroke();
+                    gctx.restore();
+                }
+            });
+        }
+
+        [...game.props].sort((a, b) => a.z - b.z).forEach(prop => {
+            [-1, 1].forEach(side => {
+                const bBase = project(side * 9.5, 0, prop.z);
+                const bTop = project(side * 9.5, side === -1 ? prop.lh : prop.rh, prop.z);
+                if (bBase && bTop) {
+                    const w = Math.max(12, bBase.scale * 3.8);
+                    gctx.fillStyle = side === -1 ? prop.lc : prop.rc;
+                    gctx.fillRect(bBase.x - w / 2, bTop.y, w, bBase.y - bTop.y);
+                    gctx.strokeStyle = 'rgba(15, 23, 42, 0.15)';
+                    gctx.strokeRect(bBase.x - w / 2, bTop.y, w, bBase.y - bTop.y);
+                }
+
+                const tBase = project(side * 5.2, 0, prop.z);
+                const tTop = project(side * 5.2, 3.4, prop.z);
+                if (tBase && tTop) {
+                    const th = tBase.y - tTop.y;
+                    const tw = Math.max(4, th * 0.14);
+                    gctx.fillStyle = '#5c4033';
+                    gctx.fillRect(tBase.x - tw / 2, tBase.y - th * 0.55, tw, th * 0.55);
+                    gctx.fillStyle = '#9333ea';
+                    gctx.beginPath();
+                    gctx.arc(tBase.x, tBase.y - th * 0.68, th * 0.36, 0, Math.PI * 2);
+                    gctx.fill();
+                    gctx.fillStyle = '#a855f7';
+                    gctx.beginPath();
+                    gctx.arc(tBase.x - th * 0.12, tBase.y - th * 0.74, th * 0.24, 0, Math.PI * 2);
+                    gctx.fill();
+                }
+            });
+        });
+
+        if (game.hqZ > -200 && game.hqZ < 9) {
+            const bL = project(-4.2, 0, game.hqZ), bR = project(4.2, 0, game.hqZ), tL = project(-4.2, 5.2, game.hqZ);
+            if (bL && bR && tL && (bR.x - bL.x) >= 10) {
+                const h = bL.y - tL.y, w = bR.x - bL.x;
+                gctx.fillStyle = '#0f172a';
+                gctx.fillRect(bL.x - w * 0.06, tL.y, w * 0.12, h);
+                gctx.fillRect(bR.x - w * 0.06, tL.y, w * 0.12, h);
+                gctx.fillStyle = '#047857';
+                gctx.fillRect(bL.x - w * 0.06, tL.y, w * 1.12, h * 0.28);
+                gctx.strokeStyle = '#34d399';
+                gctx.lineWidth = 3;
+                gctx.strokeRect(bL.x - w * 0.06, tL.y, w * 1.12, h * 0.28);
+                drawTag((bL.x + bR.x) / 2, tL.y - 8, 'PRETORIA TECH HQ • INTERVIEW FINISH', 'rgba(6, 78, 59, 0.96)', '#6ee7b7');
+            }
+        }
+
+        const queue = [];
+        game.peds.forEach(ped => queue.push({ z: ped.z, kind: 'ped', data: ped }));
+        game.entities.forEach(ent => { if (!ent.collected) queue.push({ z: ent.z, kind: 'ent', data: ent }); });
+        if (game.showPodium && game.state === 'menu') {
+            Object.entries(game.avatars).forEach(([key, cfg]) => queue.push({ z: -1.5, kind: 'podium', key, data: cfg }));
+        }
+        if (game.player.visible) queue.push({ z: game.player.z, kind: 'player' });
+        queue.sort((a, b) => a.z - b.z);
+
+        queue.forEach(item => {
+            if (item.kind === 'ped') {
+                drawPerson({ x: item.data.x, y: 0, z: item.data.z, skin: item.data.skin, shirt: item.data.shirt, pants: '#334155', hair: '#0f172a', tie: false, swing: tSec * 5 + item.data.phase });
+            } else if (item.kind === 'podium') {
+                const isSel = item.key === game.avatar;
+                if (isSel) {
+                    const rp = project(item.data.xOffset, 0.04, -1.5);
+                    if (rp) {
+                        gctx.strokeStyle = '#10b981';
+                        gctx.lineWidth = 4;
+                        gctx.beginPath();
+                        gctx.ellipse(rp.x, rp.y, rp.scale * 0.95, rp.scale * 0.34, 0, 0, Math.PI * 2);
+                        gctx.stroke();
+                    }
+                }
+                drawPerson({
+                    x: item.data.xOffset,
+                    y: isSel ? Math.abs(Math.sin(tSec * 4)) * 0.25 : 0,
+                    z: -1.5,
+                    skin: item.data.skin,
+                    shirt: item.data.shirt,
+                    pants: item.data.pants,
+                    hair: item.data.hair,
+                    tie: true,
+                    swing: isSel ? tSec * 6 : 0,
+                    label: item.data.name.toUpperCase(),
+                    labelBg: isSel ? 'rgba(16, 185, 129, 0.95)' : 'rgba(15, 23, 42, 0.88)',
+                    labelText: isSel ? '#022c22' : '#f8fafc'
+                });
+            } else if (item.kind === 'player') {
+                const cfg = game.avatars[game.avatar];
+                drawPerson({
+                    x: game.player.x,
+                    y: game.player.y,
+                    z: game.player.z,
+                    skin: cfg.skin,
+                    shirt: cfg.shirt,
+                    pants: cfg.pants,
+                    hair: cfg.hair,
+                    tie: true,
+                    swing: game.player.cycle,
+                    label: game.slowTimer > 0 ? 'SLOWED!' : null,
+                    labelBg: 'rgba(217, 119, 6, 0.95)',
+                    labelText: '#ffffff'
+                });
+            } else if (item.kind === 'ent') {
+                const ent = item.data;
+                if (ent.type === 'coin') {
+                    const p = project(ent.x, ent.y + 0.85 + Math.sin(tSec * 6 + ent.z) * 0.18, ent.z);
+                    if (!p) return;
+                    const r = Math.max(6, p.scale * 0.44);
+                    const sh = project(ent.x, 0.02, ent.z);
+                    if (sh) {
+                        gctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+                        gctx.beginPath();
+                        gctx.ellipse(sh.x, sh.y, r * 0.8, r * 0.28, 0, 0, Math.PI * 2);
+                        gctx.fill();
+                    }
+                    gctx.fillStyle = ent.isJumpCoin ? '#34d399' : '#fbbf24';
+                    gctx.beginPath();
+                    gctx.ellipse(p.x, p.y, r * Math.max(0.28, Math.abs(Math.cos(tSec * 4.5 + ent.z * 0.2))), r, 0, 0, Math.PI * 2);
+                    gctx.fill();
+                    gctx.strokeStyle = '#ffffff';
+                    gctx.lineWidth = 2;
+                    gctx.stroke();
+                } else if (ent.type === 'pothole') {
+                    const p = project(ent.x, 0.03, ent.z);
+                    if (!p) return;
+                    const rx = Math.max(10, p.scale * 0.92), ry = rx * 0.36;
+                    gctx.fillStyle = '#f59e0b';
+                    gctx.beginPath();
+                    gctx.ellipse(p.x, p.y, rx * 1.12, ry * 1.15, 0, 0, Math.PI * 2);
+                    gctx.fill();
+                    gctx.fillStyle = '#0f172a';
+                    gctx.beginPath();
+                    gctx.ellipse(p.x, p.y, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2);
+                    gctx.fill();
+                } else if (ent.type === 'club') {
+                    const base = project(ent.x, 0, ent.z), top = project(ent.x, 2.2, ent.z);
+                    if (!base || !top) return;
+                    const h = base.y - top.y, w = Math.max(16, h * 0.95);
+                    gctx.fillStyle = '#311042';
+                    gctx.beginPath();
+                    gctx.roundRect(base.x - w / 2, top.y, w, h, 8);
+                    gctx.fill();
+                    gctx.strokeStyle = Math.sin(tSec * 10) > 0 ? '#ec4899' : '#8b5cf6';
+                    gctx.lineWidth = 3;
+                    gctx.stroke();
+                } else if (ent.type === 'tsotsi') {
+                    drawPerson({ x: ent.x, y: 0, z: ent.z, skin: '#dc2626', shirt: '#991b1b', pants: '#7f1d1d', hair: '#450a0a', tie: false, swing: tSec * 7 + ent.z });
+                }
+            }
+        });
+    }
+
+    /* 1 September 2026 tuned the coin economy (+15 skills and +R20 per coin, plus 3 airborne jump bonus coins at +45 skills and +R75) and the 5-second crossroads choices so reaching 500 skills and R800 feels like a real close call */
+    function showToast(msg, color) {
+        const box = document.getElementById('side-toasts');
+        const el = document.createElement('div');
+        const style = color === 'emerald' ? 'bg-emerald-500 border-white text-emerald-950'
+                    : color === 'amber'   ? 'bg-amber-400/95 border-white text-amber-950'
+                    : color === 'rose'    ? 'bg-rose-600/95 border-white text-white'
+                    : 'bg-slate-900/90 border-slate-700 text-white';
+        el.className = `toast-item border px-3 py-2 rounded-xl text-xs font-black shadow-lg ${style}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1800);
+    }
+
+    function syncHUD() {
+        document.getElementById('hud-skills').textContent = game.skills;
+        document.getElementById('hud-skills-bar').style.width = Math.min(100, (game.skills / game.reqSkills) * 100) + '%';
+        document.getElementById('hud-rands').textContent = game.rands;
+        document.getElementById('hud-rands-bar').style.width = Math.min(100, (game.rands / game.reqRands) * 100) + '%';
+
+        const secs = Math.max(0, Math.ceil(game.timeLeft));
+        document.getElementById('hud-timer').textContent = `00:${secs < 10 ? '0' : ''}${secs}`;
+
+        const elapsed = game.totalTime - game.timeLeft;
+        document.getElementById('hud-zone').textContent = elapsed < 10 ? 'Hatfield' : elapsed < 20 ? 'Arcadia' : 'Pretoria CBD';
+    }
+
+    function spawnWave() {
+        const lanes = [0, 1, 2].sort(() => Math.random() - 0.5);
+        const hazTypes = ['pothole', 'tsotsi', 'club'];
+        const spawnZ = -135;
+
+        // only put a coin on top of a pothole 3 times per run so jumping stays fun and fair
+        if (game.jumpCoinsCount < 3 && game.timeLeft < game.totalTime - 3 && Math.random() < 0.32) {
+            game.jumpCoinsCount++;
+            game.entities.push({ type: 'pothole', x: game.lanes[lanes[0]], y: 0, z: spawnZ, collected: false });
+            game.entities.push({ type: 'coin', x: game.lanes[lanes[0]], y: 1.75, z: spawnZ, isJumpCoin: true, collected: false });
+        } else {
+            game.entities.push({ type: 'coin', x: game.lanes[lanes[0]], y: 0, z: spawnZ, isJumpCoin: false, collected: false });
+        }
+
+        game.entities.push({ type: hazTypes[Math.floor(Math.random() * hazTypes.length)], x: game.lanes[lanes[1]], y: 0, z: spawnZ, collected: false });
+
+        if (Math.random() < 0.55) {
+            game.entities.push({ type: Math.random() < 0.55 ? 'pothole' : 'tsotsi', x: game.lanes[lanes[2]], y: 0, z: spawnZ - 4, collected: false });
+        }
+    }
+
+    function openChoice() {
+        game.state = 'decision';
+        if (game.usedChoices.length >= game.dilemmas.length) game.usedChoices = [];
+        let idx = Math.floor(Math.random() * game.dilemmas.length);
+        while (game.usedChoices.includes(idx)) idx = (idx + 1) % game.dilemmas.length;
+        game.usedChoices.push(idx);
+        game.activeChoice = game.dilemmas[idx];
+
+        document.getElementById('decision-tag').textContent = game.activeChoice.tag;
+        document.getElementById('decision-title').textContent = game.activeChoice.title;
+        document.getElementById('decision-desc').textContent = game.activeChoice.desc;
+        document.getElementById('decision-modal').classList.remove('hidden');
+    }
+
+    function finishRun(hired, title, reason) {
+        game.state = 'gameover';
+        document.getElementById('hud-overlay').classList.add('hidden');
+        document.getElementById('decision-modal').classList.add('hidden');
+
+        const badge = document.getElementById('verdict-badge');
+        const titleEl = document.getElementById('verdict-title');
+        if (hired) {
+            sfx.win();
+            game.unemp = 59.5;
+            badge.className = 'inline-block text-xs font-black uppercase tracking-widest px-3.5 py-1 rounded-full mb-3 bg-emerald-500/20 text-emerald-300 border border-emerald-500/50';
+            badge.textContent = 'CONGRATULATIONS • EMPLOYED';
+            titleEl.className = 'text-2xl sm:text-3xl font-black uppercase tracking-tight mb-2 text-emerald-400';
+        } else {
+            sfx.lose();
+            game.unemp = 61.0;
+            badge.className = 'inline-block text-xs font-black uppercase tracking-widest px-3.5 py-1 rounded-full mb-3 bg-rose-500/20 text-rose-300 border border-rose-500/50';
+            badge.textContent = 'APPLICATION REJECTED';
+            titleEl.className = 'text-2xl sm:text-3xl font-black uppercase tracking-tight mb-2 text-rose-400';
+        }
+
+        titleEl.textContent = title;
+        document.getElementById('verdict-reason').textContent = reason;
+        document.getElementById('final-skills').textContent = `${game.skills} / ${game.reqSkills}`;
+        document.getElementById('final-rands').textContent = `R${game.rands} / R${game.reqRands}`;
+        document.getElementById('final-unemp').textContent = `${game.unemp.toFixed(1)}%`;
+        document.getElementById('menu-unemp-stat').textContent = `${game.unemp.toFixed(1)}%`;
+        document.getElementById('gameover-modal').classList.remove('hidden');
+    }
+
+    /* 3 September 2026 wired up all button clicks, keyboard arrows/wasd, mobile touch buttons and swipe gestures */
+    function startRun() {
+        sfx.init();
+        resizeCanvas();
+        const cfg = game.avatars[game.avatar];
+        game.skills = cfg.bonusSkills;
+        game.rands = cfg.bonusRands;
+        game.totalTime = 30.0 + cfg.bonusTime;
+        game.timeLeft = game.totalTime;
+        game.choiceTimer = 5.0;
+        game.spawnTimer = 0.35;
+        game.jumpCoinsCount = 0;
+        game.usedChoices = [];
+        game.slowTimer = 0;
+        game.entities = [];
+        game.hqZ = -25 * game.totalTime;
+
+        Object.assign(game.player, { visible: true, lane: 1, x: game.lanes[1], y: 0, z: 0, vy: 0, jumping: false, jumpBuf: 0, cycle: 0 });
+        game.showPodium = false;
+
+        ['main-menu', 'character-select-modal', 'decision-modal', 'gameover-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById('side-toasts').innerHTML = '';
+        document.getElementById('hud-overlay').classList.remove('hidden');
+        syncHUD();
+        game.state = 'playing';
+    }
+
+    function backToMenu() {
+        game.state = 'menu';
+        game.showPodium = false;
+        game.player.visible = false;
+        game.entities = [];
+        ['character-select-modal', 'hud-overlay', 'decision-modal', 'gameover-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById('main-menu').classList.remove('hidden');
+    }
+
+    document.getElementById('enter-game-btn').addEventListener('click', () => {
+        sfx.init();
+        resizeCanvas();
+        game.showPodium = true;
+        game.player.visible = false;
+        game.state = 'menu';
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('gameover-modal').classList.add('hidden');
+        document.getElementById('character-select-modal').classList.remove('hidden');
+    });
+
+    document.querySelectorAll('.avatar-card').forEach(card => {
+        card.addEventListener('click', () => {
+            game.avatar = card.getAttribute('data-avatar');
+            document.querySelectorAll('.avatar-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            startRun();
+        });
+    });
+
+    document.getElementById('back-to-main-btn').addEventListener('click', backToMenu);
+    document.getElementById('back-menu-btn').addEventListener('click', backToMenu);
+    document.getElementById('play-again-btn').addEventListener('click', startRun);
+
+    document.getElementById('open-help-btn').addEventListener('click', () => { sfx.init(); document.getElementById('help-modal').classList.remove('hidden'); });
+    document.getElementById('close-help-btn').addEventListener('click', () => document.getElementById('help-modal').classList.add('hidden'));
+    document.getElementById('open-dev-btn').addEventListener('click', () => { sfx.init(); document.getElementById('dev-modal').classList.remove('hidden'); });
+    document.getElementById('close-dev-btn').addEventListener('click', () => document.getElementById('dev-modal').classList.add('hidden'));
+
+    document.getElementById('copy-csharp-btn').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = GODOT_CSHARP_SOURCE;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        const btn = document.getElementById('copy-csharp-btn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Godot 4 C#'; }, 1500);
+    });
+
+    document.getElementById('decision-yes-btn').addEventListener('click', () => {
+        if (game.state !== 'decision' || !game.activeChoice) return;
+        document.getElementById('decision-modal').classList.add('hidden');
+        game.state = 'playing';
+        game.activeChoice.yes();
+        syncHUD();
+    });
+
+    document.getElementById('decision-no-btn').addEventListener('click', () => {
+        if (game.state !== 'decision' || !game.activeChoice) return;
+        document.getElementById('decision-modal').classList.add('hidden');
+        game.state = 'playing';
+        game.activeChoice.no();
+        syncHUD();
+    });
+
+    const shiftLane = d => { if (game.state === 'playing') game.player.lane = Math.max(0, Math.min(2, game.player.lane + d)); };
+    const queueJump = () => { if (game.state === 'playing') game.player.jumpBuf = 0.18; };
+
+    document.getElementById('touch-left').addEventListener('click', () => shiftLane(-1));
+    document.getElementById('touch-right').addEventListener('click', () => shiftLane(1));
+    document.getElementById('touch-jump').addEventListener('click', queueJump);
+
+    window.addEventListener('keydown', e => {
+        if (game.state !== 'playing') return;
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') shiftLane(-1);
+        else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') shiftLane(1);
+        else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); queueJump(); }
+    });
+
+    let swipeX = 0, swipeY = 0;
+    gameCanvas.addEventListener('touchstart', e => {
+        if (e.touches[0]) { swipeX = e.touches[0].clientX; swipeY = e.touches[0].clientY; }
+    }, { passive: true });
+    gameCanvas.addEventListener('touchend', e => {
+        if (game.state !== 'playing' || !e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - swipeX, dy = e.changedTouches[0].clientY - swipeY;
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 28) shiftLane(dx < 0 ? -1 : 1);
+        else if (dy < -28) queueJump();
+    }, { passive: true });
+
+    /* 4 September 2026 final polish on the main game loop: slowed down the running speed so it is playable, added buffered jumping and checked all collisions before Pretoria Tech HQ */
+    let lastTime = performance.now();
+    function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const tSec = now * 0.001;
+
+        if (game.state === 'menu') {
+            game.cam.x = Math.sin(tSec * 0.35) * 0.85;
+            game.cam.y = 4.6;
+            game.cam.z = 9.5;
+            game.peds.forEach(p => { p.z += p.speed * dt; if (p.z > 12) p.z = -170; });
+        } else if (game.state === 'playing') {
+            game.timeLeft -= dt;
+            game.choiceTimer -= dt;
+            game.spawnTimer -= dt;
+            if (game.slowTimer > 0) game.slowTimer -= dt;
+
+            if (game.timeLeft <= 0) {
+                game.timeLeft = 0;
+                syncHUD();
+                if (game.skills < game.reqSkills) {
+                    finishRun(false, 'UNDERQUALIFIED — REJECTED', `You reached Pretoria Tech HQ with ${game.skills}/${game.reqSkills} Skills. Without enough verified skills, the hiring panel rejected your application.`);
+                } else if (game.rands < game.reqRands) {
+                    finishRun(false, 'UNPROFESSIONAL — REJECTED', `You look unprofessional, you were rejected. You arrived with R${game.rands} instead of the R${game.reqRands} needed for your interview suit.`);
+                } else {
+                    finishRun(true, 'HIRED AT PRETORIA TECH HQ!', `You arrived on time with ${game.skills} Skills and a sharp R${game.rands} interview suit! South African youth unemployment drops from 60.0% to 59.5%.`);
+                }
+            } else if (game.choiceTimer <= 0) {
+                game.choiceTimer = 5.0;
+                openChoice();
+            } else {
+                const baseSpeed = 23 + (1 - game.timeLeft / game.totalTime) * 6;
+                const speed = game.slowTimer > 0 ? baseSpeed * 0.56 : baseSpeed;
+
+                game.hqZ = -game.timeLeft * 25;
+                game.props.forEach(prop => { prop.z += speed * dt; if (prop.z > 14) prop.z -= 240; });
+                game.peds.forEach(p => { p.z += (speed + p.speed) * dt; if (p.z > 14) p.z = -175; });
+
+                if (game.spawnTimer <= 0) {
+                    spawnWave();
+                    game.spawnTimer = 1.25;
+                }
+
+                game.player.x += (game.lanes[game.player.lane] - game.player.x) * Math.min(1, dt * 16);
+                game.player.cycle += dt * speed * 0.42;
+
+                if (game.player.jumpBuf > 0) {
+                    game.player.jumpBuf -= dt;
+                    if (!game.player.jumping) {
+                        game.player.jumping = true;
+                        game.player.vy = 14.2;
+                        game.player.jumpBuf = 0;
+                        sfx.jump();
+                    }
+                }
+                if (game.player.jumping) {
+                    game.player.y += game.player.vy * dt;
+                    game.player.vy -= (Math.abs(game.player.vy) < 3.5 ? 28 : 44) * dt;
+                    if (game.player.y <= 0) {
+                        game.player.y = 0;
+                        game.player.vy = 0;
+                        game.player.jumping = false;
+                    }
+                }
+
+                game.cam.x += (game.player.x * 0.48 - game.cam.x) * Math.min(1, dt * 8);
+                game.cam.y = 4.6 + game.player.y * 0.28;
+
+                for (let i = game.entities.length - 1; i >= 0; i--) {
+                    const ent = game.entities[i];
+                    ent.z += speed * dt;
+
+                    if (!ent.collected && Math.abs(ent.z - game.player.z) < 1.35 && Math.abs(ent.x - game.player.x) < 1.15) {
+                        if (ent.type === 'coin') {
+                            if ((!ent.isJumpCoin && game.player.y < 1.2) || (ent.isJumpCoin && Math.abs(game.player.y - ent.y) < 1.45)) {
+                                ent.collected = true;
+                                sfx.coin();
+                                game.skills += ent.isJumpCoin ? 45 : 15;
+                                game.rands += ent.isJumpCoin ? 75 : 20;
+                                showToast(ent.isJumpCoin ? 'JUMP BONUS! +45 Skills | +R75' : '+15 Skills | +R20', 'emerald');
+                            }
+                        } else if (ent.type === 'pothole' && game.player.y < 0.65) {
+                            ent.collected = true;
+                            sfx.trip();
+                            game.rands = Math.max(0, game.rands - 50);
+                            game.skills = Math.max(0, game.skills - 20);
+                            game.slowTimer = 1.6;
+                            showToast('Pothole! -R50 | -20 Skills | Slowed', 'amber');
+                        } else if (ent.type === 'tsotsi' && game.player.y < 1.35) {
+                            ent.collected = true;
+                            game.rands = 0;
+                            finishRun(false, 'ROBBED & LATE — REJECTED', 'You were robbed all of your money, late for the interview, rejected.');
+                            break;
+                        } else if (ent.type === 'club' && game.player.y < 1.45) {
+                            ent.collected = true;
+                            finishRun(false, 'DRUNK — REJECTED', 'You got pulled into the groove club and arrived drunk. You are rejected.');
+                            break;
+                        }
+                    }
+                    if (ent.z > 14) game.entities.splice(i, 1);
+                }
+                syncHUD();
+            }
+        }
+
+        drawScene(tSec);
+        requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
